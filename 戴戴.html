@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>365天支付挑戰</title>
+    <style>
+        :root {
+            --bg-color: #f4eee1;
+            --card-bg: #ffffff;
+            --accent-color: #dccbc0;
+            --text-main: #6d5d51;
+            --text-light: #a89a8e;
+            --progress-bar-bg: #f0e6d6;
+            --btn-color: #8c7b6f;
+        }
+
+        body {
+            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 450px;
+            background: var(--bg-color);
+            border-radius: 30px;
+        }
+
+        /* 標題區 */
+        .header {
+            text-align: center;
+            padding: 20px 0;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            letter-spacing: 5px;
+            margin-bottom: 5px;
+            font-weight: 300;
+        }
+
+        .header p {
+            font-size: 12px;
+            color: var(--text-light);
+            font-style: italic;
+        }
+
+        /* 進度卡片 */
+        .status-card {
+            background-color: var(--card-bg);
+            border-radius: 25px;
+            padding: 30px 20px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.02);
+            position: relative;
+        }
+
+        .stats-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .achievement-tag {
+            background: var(--bg-color);
+            padding: 5px 15px;
+            border-radius: 15px;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .days-count {
+            font-size: 14px;
+            color: var(--text-light);
+        }
+
+        .progress-container {
+            height: 12px;
+            background: var(--progress-bar-bg);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        #progress-fill {
+            height: 100%;
+            width: 0%;
+            background: var(--accent-color);
+            transition: width 0.5s ease;
+        }
+
+        /* 網格區 */
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+        }
+
+        .day-box {
+            background: var(--card-bg);
+            border-radius: 15px;
+            padding: 15px 5px;
+            text-align: center;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.3s;
+            border: 1px solid transparent;
+        }
+
+        .day-box.completed {
+            background: var(--accent-color);
+            color: white;
+        }
+
+        .day-box:active {
+            transform: scale(0.95);
+        }
+
+        .day-label {
+            font-size: 10px;
+            display: block;
+            margin-bottom: 4px;
+            color: var(--text-light);
+        }
+
+        .day-box.completed .day-label {
+            color: rgba(255,255,255,0.8);
+        }
+
+        .day-amount {
+            font-weight: bold;
+            font-size: 16px;
+        }
+
+        /* 底部浮動資訊 */
+        .footer-info {
+            position: sticky;
+            bottom: 20px;
+            background: #5c4f44;
+            color: #fff;
+            padding: 20px;
+            border-radius: 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .footer-info span {
+            display: block;
+        }
+
+        .total-label { font-size: 12px; opacity: 0.8; }
+        .total-value { font-size: 20px; font-weight: bold; margin-top: 5px; }
+
+        .btn-confirm {
+            background: #d4bcaf;
+            color: #5c4f44;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 15px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>365天支付挑戰</h1>
+        <p>將每天的小錢，支付給未來的自己</p>
+    </div>
+
+    <div class="status-card">
+        <div class="stats-row">
+            <div class="achievement-tag">達成率 <span id="percent">0.0</span>%</div>
+            <div class="days-count">已付清 <span id="completed-days">0</span> / 365 天</div>
+        </div>
+        <div class="progress-container">
+            <div id="progress-fill"></div>
+        </div>
+    </div>
+
+    <div class="grid-container" id="grid">
+        </div>
+
+    <div class="footer-info">
+        <div>
+            <span class="total-label">累計儲蓄金額</span>
+            <span class="total-value">$ <span id="total-amount">0</span></span>
+        </div>
+        <button class="btn-confirm" onclick="resetProgress()">重新開始</button>
+    </div>
+</div>
+
+<script>
+    const grid = document.getElementById('grid');
+    const storageKey = '365SavePlanProgress';
+    
+    // 初始化數據 (從 localStorage 讀取或建立新的)
+    let completedList = JSON.parse(localStorage.getItem(storageKey)) || [];
+
+    function init() {
+        grid.innerHTML = '';
+        for (let i = 1; i <= 365; i++) {
+            const amount = i * 2; // 這裡設定每天存的錢，可以改成 i*1 或其他公式
+            const isCompleted = completedList.includes(i);
+            
+            const div = document.createElement('div');
+            div.className = `day-box ${isCompleted ? 'completed' : ''}`;
+            div.innerHTML = `
+                <span class="day-label">D${i}</span>
+                <span class="day-amount">$${amount}</span>
+            `;
+            
+            div.onclick = () => toggleDay(i);
+            grid.appendChild(div);
+        }
+        updateStats();
+    }
+
+    function toggleDay(day) {
+        if (completedList.includes(day)) {
+            completedList = completedList.filter(d => d !== day);
+        } else {
+            completedList.push(day);
+        }
+        localStorage.setItem(storageKey, JSON.stringify(completedList));
+        init();
+    }
+
+    function updateStats() {
+        const count = completedList.length;
+        const percent = ((count / 365) * 100).toFixed(1);
+        const total = completedList.reduce((sum, day) => sum + (day * 2), 0);
+
+        document.getElementById('completed-days').innerText = count;
+        document.getElementById('percent').innerText = percent;
+        document.getElementById('progress-fill').style.width = percent + '%';
+        document.getElementById('total-amount').innerText = total.toLocaleString();
+    }
+
+    function resetProgress() {
+        if (confirm('確定要清除所有進度重新開始嗎？')) {
+            completedList = [];
+            localStorage.removeItem(storageKey);
+            init();
+        }
+    }
+
+    init();
+</script>
+
+</body>
+</html>
